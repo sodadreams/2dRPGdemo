@@ -11,7 +11,13 @@ public class Player_DeadState : PlayerState
     {
         base.Enter();   // EntityState.Enter 会把 Animator 的 isDead 参数置 true，动画器自己切到死亡
 
-        input.Disable();   // 停输入：之后所有 WasPressedThisFrame 都不会再亮
+        // 停输入：之后所有 Player.* 的 WasPressedThisFrame 都不会再亮。
+        //
+        // 注意这里是 input.Player.Disable()（只停玩法 map），不是 input.Disable()（整个资产）。
+        // 区别：asset 级的 Disable 会把 UI map 也一起关掉 —— 如果哪天有人用 Player 这份
+        // 输入实例去监听"重开/暂停"这类系统键，玩家一死就再也按不动了。
+        // 死亡状态的意图本来就是"关掉玩法输入"，不是"关掉这个资产里的所有东西"。
+        input.Player.Disable();
 
         // 尸体要"躺在地上"，所以物理千万不能关。
         // rb.simulated = false 会让死于半空的人直接挂在天上（重力、碰撞全停）。

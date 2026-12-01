@@ -661,15 +661,15 @@ Entry ─▶ Empty ─▶ Dash_Start ──[dashStartOver == true]──▶ Dash
 4. **修瓦片材质**：见第 9 节「问题二」。
 5. **敌人打磨**：远程 / 近战 / 转阶段 / 死亡已全部实测跑通。剩下的都在 16.7 的留白里：受击硬直、巡逻、多段弹幕、掉落。
 6. **受击锁定状态**：否则击退会被 `Player_MoveState` 每帧覆写。
-7. **死亡之后**：玩家死亡流程已落地（第 17 节）；剩下「死亡 CG / 游戏结束 UI / 重开场景」，做法见 17.5 —— 用订阅 `Entity_Health.OnDeath` 的独立组件做，别把演出塞进状态类。
+7. **死亡之后** ✅ 已落地：死亡黑幕 / 「PRESS R TO RESTART」/ 重开场景都在 `Assets/Script/UI/GameOverSequence.cs`，做法见 17.5。
 8. **VFX**：第一层已落地（残影 + 一次性特效原语 + dash 接线），见第 15 节；剩下的是一次性预制体（尘土 / 刀光）、池化、屏幕震动。
 9. 待确认：`DamageEffect` 传的是**物理伤害**，如果闪白/音效需要总伤害，要改这里。
-10. **healing 技能还没实现**：技能树能解锁、SO 里有数值，但按了没有任何效果。`Assets/Script/SkillSystem/Skill_Healing.cs` 目前是空壳（`healDuration` 从未被读取，编译时那条 CS0414 警告就是它）。
+10. ~~healing 技能还没实现~~ ✅ **已落地**：`Assets/Script/SkillSystem/Skill_Healing.cs` 现在是"光环式持续回血"（HoT），按下 Q 后 `healDuration` 秒内持续回血、**不锁移动**；入口在 `Player.Update()`。做法与理由见 19.8。
 11. **`Skill_Dash.cs` / `Skill_Block.cs` 是废弃空壳**：曾经做过"每个技能一个组件"的方案，已放弃（改成 Manager 直接读 SO）。这两个文件只留着防止场景里的旧组件变成 Missing Script，可以在 Project 窗口里删掉，并把 Player 上的组件 Remove。
 12. **玩家受击锁定还没做**（第 6 条）：击退之后会被 `Player_MoveState` 每帧覆写，手感是"推到一半又被拉回去"。
 13. **完美格挡没有"弹反收益"**：敌人没有受击硬直，所以完美格挡只能做到"不掉血 + 播特效"，打断不了敌人动作。想让格挡真正有回报，先做敌人的受击硬直状态。
 14. **技能点/解锁状态不存档**：重开游戏归零。要存就 `PlayerPrefs` 存三个 bool + 一个 int。
-15. **死亡后不能重开**（第 7 条）：现在死了就躺着，demo 会卡在这里。
+15. ~~死亡后不能重开~~ ✅ **已修**：`GameOverSequence` 订阅 `OnDeath` 淡入黑幕，按 R / 手柄 Start 重载当前场景（重开前先把 `Time.timeScale` 复位成 1）。
 16. **音效全缺**：打击、格挡、完美格挡、受伤、死亡一条都没有。
 
 ---
@@ -878,26 +878,21 @@ if (enemy.TargetIsDead && stateMachine.currentState != enemy.idleState)
 
 `EntityState.Enter()` 用的是 `anim.SetBool(stateName, true)`，**参数名必须和 `new` 状态时传的字符串完全一致**，写错是静默失败（不会报错，状态就是不过去）。
 
-### 17.5 死亡 CG / 重开场景怎么接
+### 17.5 死亡 CG / 重开场景（✅ 已落地）
 
-`Player_DeadState` 只管"停下、躺下"，演出交给订阅 `OnDeath` 的独立组件（`Assets/Script/Entity/Entity_Health.cs` 已经有 `public event Action OnDeath`）：
+实现在 `Assets/Script/UI/GameOverSequence.cs`。`Player_DeadState` 只管"停下、躺下"，演出交给订阅 `OnDeath` 的独立组件（`Assets/Script/Entity/Entity_Health.cs` 里有 `public event Action OnDeath`）。
 
-```csharp
-// 新建一种 MonoBehaviour，比如 Assets/Script/UI/GameOverSequence.cs，挂在 Canvas 上
-private void Awake()
-{
-    Player player = FindAnyObjectByType<Player>();
-    player.health.OnDeath += HandlePlayerDeath;
-}
+九个关键决定，每个都对应一个坑：
 
-private void OnDestroy()
-{
-    Player player = FindAnyObjectByType<Player>();
-    if (player != null) player.health.OnDeath -= HandlePlayerDeath;   // 不退订 → 编辑器里第二次 Play 播两遍
-}
-
-private void HandlePlayerDeath() => StartCoroutine(DeathCGRoutine());
-```
+1. **重载场景，不做原地满血复活**：原地复活要手动还原 `input.Enable()`、状态机、敌人仇恨、技能冷却、无敌帧，少还原一样就是个难查的 bug（最常见：复活瞬间又被砍死，或者死亡状态永远出不去）。`LoadScene` 直接把场景重建，天然干净。
+2. **自举，不用去 Canvas 上挂组件**：`[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]` 里 `new GameObject("[GameOverSequence]").AddComponent<GameOverSequence>()`，场景里已有实例就跳过。这个项目已经有过"忘了把 UI 拖到 Player 槽位导致 Tab 静默失灵"的历史，能少一步拖拽就少一个坑。想改成手动挂：删掉 `Bootstrap()`，在场景里放个空物体挂上即可。
+3. **订阅放在 `Start`，不是 `Awake`**：`player.health` 是 `Entity.Awake()` 里才赋值的，两个物体的 Awake 执行顺序不定，在 Awake 里订阅可能拿到 null。
+4. **按键直接问设备**：`Keyboard.current.rKey.wasPressedThisFrame`，不走 `PlayerInputSet` —— `Player_DeadState.Enter()` 里已经 `input.Disable()`，走那条路永远收不到按键。
+5. **重开前必须 `Time.timeScale = 1f`**：以后加了命中顿帧 / 死亡慢动作，timeScale 可能停在 0 或 0.2，不还原的话重开之后整局都是慢放。
+6. **界面用代码搭**（`BuildOverlay()`）：Canvas + 黑幕 + TMP 文字，不依赖预制体，拷到别的场景也能跑。想换成手摆的界面，把这一段换成 `[SerializeField]` 引用即可。注意：默认 `LiberationSans SDF` **没有汉字**，标题文字必须写英文，否则显示成方块。
+7. **重开键走输入资产，代码里不写死键位**：`Assets/InputSystem/PlayerInputSet.inputactions` 里新增 action map `UI` + action `ResetGame`（绑 R）。`GameOverSequence` 用**自己 `new` 的一份 `PlayerInputSet` 实例**，只 `Enable` UI map，`OnDestroy` 里 `Dispose()`。为什么不用 Player 那份共用实例：死亡时若用了 asset 级的 `input.Disable()`，UI map 会被一起关掉，重开键正好卡在最需要它的时候失灵。所以做了双保险 —— ① 独立实例只开 UI map；② `Player_DeadState.Enter()` 里的 `input.Disable()` 改成 `input.Player.Disable()`（只停玩法 map，死亡状态本来就不该关闭整个资产）。屏幕提示文字用 `GetBindingDisplayString()` 读出来，改键位时界面自动跟着变。
+8. **R 键随时可重开**（不只在死后），死亡后 0.8 秒内无效（看清自己怎么死的，也防手滑）。不想要"活着也能重开"就关掉 `restartWhenAlive`。
+9. **必须 `DontDestroyOnLoad`，并在 `sceneLoaded` 里重新绑玩家**（这是实测踩出来的坑）：`[RuntimeInitializeOnLoadMethod]` 只在**游戏启动时的第一次场景加载后**跑一次，`LoadScene` 之后**不会重跑**。所以自举出来的物体如果跟着场景一起被销毁，就出现两个症状：① 第一次重开后按重开键再也没反应 ② 重开后的第二局死了也不出黑幕 —— 其实是同一个原因。正确做法是 `DontDestroyOnLoad(go)` + 订阅 `SceneManager.sceneLoaded`，在回调里重新 `FindAnyObjectByType<Player>()` 并订阅 `OnDeath`，同时把 `isDead`、`isRestarting`、黑幕 alpha 全部归零（`isRestarting` 忘了清零同样会让重开键永久失效）。
 
 为什么单独一个组件：状态类不是 MonoBehaviour，跑不了协程；淡入淡出、跳过、`SceneManager.LoadScene` 都属于 UI / 剪辑层。**如果用静态事件（老师的 `OnPlayerDeath`），每个订阅方都要在 `OnDestroy` 退订。**
 
@@ -1301,9 +1296,40 @@ UI 字号用 16 的整数倍（16 / 32）。
 
 之前的 `Ark Pixel 10px Mono zh-hans` 覆盖不足（像素中文点阵一般只到 GB2312 的 6763 字，而 `4E00-9FFF` 是 20992 个码位，TMP 遇到没有的码位**静默跳过**，所以看起来"字很少"）。诊断方法：右键 ttf → Create → TextMeshPro → Font Asset，把 Atlas Population Mode 改 Dynamic，输入缺的字，显示 □ 就是字体本身没有。
 
-### 19.8 已知限制
+### 19.8 回血（HoT）：为什么不做成状态（✅ 已落地）
 
-1. healing 技能没实现（`Skill_Healing` 空壳，`healDuration` 从未被读）
+`Assets/Script/SkillSystem/Skill_Healing.cs`。按下 Q 之后的 `healDuration` 秒里，每帧回 `healAmount / healDuration` 点血，**期间可以正常跑跳攻击**。
+
+**核心决定：不做 `Player_HealState`。**
+状态机的语义是"独占" —— 进了 `HealState`，`Player_MoveState.Update()` 就不再跑，人就走不了路。而回血的设计意图恰恰是"边打边回"。所以它是**挂在玩家身上的一个计时器组件**，不是姿态。
+
+这条分工其实早就写死在 `Skill_Base.cs` 第 9-11 行的注释里：
+
+> dash 和 block 不走这个组件（就近连在 Player 状态机里）…这个基类是留给"有实际行为、需要单独挂一个组件"的技能用的，比如 `Skill_Healing`。
+
+顺带的好处：**完全不用动 Animator**（没有新状态、没有新参数）。表现靠血条 + 可选特效，因为 `Entity_Health.Heal()`（第 108 行）内部会 `OnHealthChanged?.Invoke(...)`，血条自己就涨了，还自带 `isDead` 保护和 clamp 到 `maxHealth`。
+
+**四个关键点：**
+
+| 点 | 做法 | 为什么 |
+|---|---|---|
+| 入口 | `Player.Update()`，和 Tab 同层（不是 `PlayerState.Update()`） | 那里每个状态都跑 → 跑/跳/下落时都能按；放状态里会被"只能从 idle/move 起手"的条件卡住 |
+| 共用 Q | 互斥写进 `Player_SkillManager.TryUnlock()`（扣点前 return false） | 光靠"设计上不能同时解锁"不成立 —— 点数够就能都买，两个 `WasPressedThisFrame` 抢同帧，格挡永远赢、回血变哑巴 |
+| 冷却 | `SetSkillOnCooldown()` 在**按下瞬间**调到，从 `Skill_DataSO.cooldown` 读 | 回血期间连点不会无限续杯 |
+| 死人不回 | `Update()` 里 `h.health == null || h.isDead` 就 `StopHealing()` | `Player_DeadState` 不调 `base.Update()`，但 `Player.Update()` 会跑，必须自己挡 |
+
+**两个真踩到的坑：**
+
+1. **`GetComponentInParent<Player>()` 一定失败**。`Skill_Healing` 挂在技能总管那个物体下（`Player_SkillManager.Awake` 里用 `GetComponentInChildren<Skill_Healing>()` 找它），它**不在 Player 层级里**，基类往上面找找不到。所以子类 `Awake()` 里补了 `if (player == null) player = FindAnyObjectByType<Player>();`，找不到就 `enabled = false` + `LogWarning`，别静默失效。
+2. **`player.health` 不能在 `Awake()` 里缓存**。`Entity.health` 是在 `Entity.Awake()` 里才赋值的，Awake 阶段取可能是 null。所以用属性延迟取：`private Entity_Health Health => player != null ? player.health : null;`，订阅受伤放 `Start()`。
+
+**Unity 里必须做的一件事**：把 `healing` 那个 `Skill_DataSO` 拖到 `Skill_Healing` 组件上的 `data` 槽。`data == null` 时基类 `IsUnlocked()` 会**直接放行**（方便调试），`Cooldown` 按 0 算 → 按 Q 就变成无限回血。
+
+**规则都是 Inspector 字段**，可以在 Play 里边跑边试：`healAmount`（默认 30）、`healDuration`（默认 5）、`cancelOnDamage`（默认 false = 挨打不断，勾上 = 断）、`healVFX`（可选）。
+
+### 19.9 已知限制
+
+1. ~~healing 技能没实现~~ ✅ 已落地，见 19.8
 2. `Skill_Dash.cs` / `Skill_Block.cs` 是废弃空壳（曾经的组件方案），可删
 3. 解锁状态和技能点不存档，重开归零
 4. `Player_SkillManager` 不在场景里时技能全部锁死（`CanUseDash` 第一步就 null 检查）—— 按 Shift 没反应先查这个
