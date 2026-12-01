@@ -113,6 +113,14 @@ public class Player : Entity
         if (input.Player.SkillTree.WasPressedThisFrame() && ui != null && ui.skillTree != null)
             ui.skillTree.Toggle();
 
+        // 回血：跨状态动作，和 Tab 一样放在这一层 —— 跑、跳、下落、攻击时都能按。
+        // 不放进 PlayerState.Update()：那样会被"只能从 idle/move 起手"之类的条件卡住，
+        // 而回血要的恰恰是"边走边回"。
+        // Q 和格挡共用一键：两个技能互斥（Player_SkillManager.TryUnlock 里保证），
+        // 所以这里不会和 PlayerState.Update() 里的格挡入口抢同一个按键。
+        if (health != null && !health.isDead && input.Player.Block.WasPressedThisFrame())
+            Player_SkillManager.TryUseHealing();
+
         // 死亡统一入口：所有状态每帧都会经过这里，所以在任何一个状态里死掉都能被抓走。
         // 放在 stateMachine.Update() 之前 —— 旧状态这一帧根本来不及跑 Update，
         // 就不存在"刚切去死亡，子类剩下的代码又把它切成 idle"这种抢权问题。

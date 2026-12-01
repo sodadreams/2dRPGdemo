@@ -15,6 +15,7 @@ public class Player_SkillManager : MonoBehaviour
 {
     // 全局唯一：别的地方用 Player_SkillManager.skillManager 就能找到它
     public static Player_SkillManager skillManager;
+    public Skill_Healing healing { get; private set; }
 
     [Header("技能数据（三个 SO 都拖进来，冷却秒数就是它们的 Cooldown）")]
     public Skill_DataSO dashData;
@@ -38,6 +39,7 @@ public class Player_SkillManager : MonoBehaviour
     private void Awake()
     {
         skillManager = this;
+        healing = GetComponentInChildren<Skill_Healing>();
     }
 
     // ===== 给外面的"偷懒"写法：不用每处都判空 =====
@@ -45,6 +47,16 @@ public class Player_SkillManager : MonoBehaviour
     public static bool DashUnlocked => skillManager != null && skillManager.dashUnlocked;
     public static bool BlockUnlocked => skillManager != null && skillManager.blockUnlocked;
     public static bool HealingUnlocked => skillManager != null && skillManager.healingUnlocked;
+
+    /// <summary>
+    /// 按下技能键时调它 —— 回血的"偷懒"入口，和上面那批静态属性同一个风格。
+    /// 解锁了没、冷却好了没，全在 Skill_Healing.TryUseSkill() 里检查，这里不重复判。
+    /// </summary>
+    public static void TryUseHealing()
+    {
+        if (skillManager == null || skillManager.healing == null) return;
+        skillManager.healing.TryUseSkill();
+    }
 
     /// <summary>冲刺冷却秒数：读 dashData.cooldown。没配 SO 就当 0（无冷却）。</summary>
     public static float DashCooldown =>
@@ -151,6 +163,22 @@ public class Player_SkillManager : MonoBehaviour
         if (data.upgradeType != SkillUpgradeType.None && !IsSkillUnlocked(data.skillType))
         {
             Debug.Log($"[技能] {data.skillName} 属于 {data.skillType} 这条线，要先解锁 {data.skillType}");
+            return false;
+        }
+
+        // 3.5) Q 槽互斥：Block 和 Healing 共用 Q 这一个键 —— 同一个键在不同解锁阶段代表不同技能。
+        //      共用键本身没问题（手柄上每个键都这么用），但前提是"两者不可能同时存在"，
+        //      否则 Q 会同时触发两个 action：格挡永远赢，回血变成按了没反应的哑巴技能，
+        //      而且不报任何错 —— 最难查的那种 bug。
+        //      所以这条互斥必须由代码保证，不能只写在设计文档里。
+        if (data.upgradeType == SkillUpgradeType.Block && healingUnlocked)
+        {
+            Debug.Log($"[技能] {data.skillName}：Q 键已被「回血」占用，这两个技能不能同时解锁");
+            return false;
+        }
+        if (data.upgradeType == SkillUpgradeType.Healing && blockUnlocked)
+        {
+            Debug.Log($"[技能] {data.skillName}：Q 键已被「格挡」占用，这两个技能不能同时解锁");
             return false;
         }
 
