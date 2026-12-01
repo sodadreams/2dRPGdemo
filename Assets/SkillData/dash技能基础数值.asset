@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe1626a24ae08384e8b23316113c32db, type: 3}
+  m_Name: "dash\u6280\u80FD\u57FA\u7840\u6570\u503C"
+  m_EditorClassIdentifier: 
+  skillType: 1
+  upgradeType: 0
+  skillName: dash
+  description: "\u89E3\u9501\u540E \u4F60\u53EF\u4EE5\u51B2\u523A"
+  icon: {fileID: -4902245710394564183, guid: 038d741bcac96cb49a7864ed6bf6fbf5, type: 3}
+  cooldown: 0.1
+  costPoint: 1

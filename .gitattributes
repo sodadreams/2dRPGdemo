@@ -1,0 +1,35 @@
+# 统一换行符 + 声明二进制文件
+# 目的：任何机器 checkout 出来的行尾一致，二进制不会被 Git 当文本改写（改写会损坏贴图/字体）
+
+* text=auto eol=lf
+
+# Unity 的 YAML 资源（文本，但本身是自动生成的，显式声明避免误判）
+*.unity      text
+*.prefab     text
+*.asset      text
+*.mat        text
+*.controller text
+*.anim       text
+*.meta       text
+*.asmdef     text
+*.cs         text
+*.shader     text
+*.hlsl       text
+*.shadergraph text
+*.json       text
+
+# 二进制：绝对不能让 Git 做换行转换
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.psd        binary
+*.tga        binary
+*.gif        binary
+*.ttf        binary
+*.otf        binary
+*.wav        binary
+*.mp3        binary
+*.ogg        binary
+*.fbx        binary
+*.zip        binary
+*.unitypackage binary

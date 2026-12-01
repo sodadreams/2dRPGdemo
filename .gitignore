@@ -1,0 +1,69 @@
+# Unity 专用 .gitignore —— 目标是只提交「项目源文件」，
+# 所有 Unity / IDE 能自动重新生成的东西都不进仓库。
+
+# ===== Unity 自动生成的目录（不要提交）=====
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+.consulo/
+
+# ===== Unity 崩溃 / 构建产物 =====
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+*.app
+crashlytics-build.properties
+
+# ===== IDE 自动生成（Unity 每次刷新都会重写）=====
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# ===== 编译 / 临时产物 =====
+[Ee]xportedObj/
+*.tmp
+*.log
+*.bak
+*.tar
+*.tgz
+*.zip
+
+# ===== 本项目特有 =====
+# dsh-backup：手动 .bak 备份，有 git 之后不再需要
+# .dotnet_tmp：DOTNET_CLI_HOME 用的临时目录
+/dsh-backup/
+/.dotnet_tmp/
+
+# ===== 系统垃圾 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# ===== 重要：以下内容必须提交，别手动加进忽略 =====
+#   Assets/            （所有源文件 + .meta）
+#   ProjectSettings/   （Unity 工程设置，换机器靠它还原）
+#   Packages/          （manifest.json + packages-lock.json）
+#   .meta 文件         不要被任何规则挡住
+#   注意：*.csproj / *.sln 是 Unity 生成的，已忽略。
+#        你自己写的 asmdef（*.asmdef）必须提交。

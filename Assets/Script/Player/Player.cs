@@ -1,0 +1,142 @@
+using UnityEngine;
+
+public class Player : Entity
+{
+
+    public PlayerInputSet input;
+    public UI ui;
+
+    [Header("Movement")]
+    public float moveSpeed = 5f;
+    public Vector2 moveInput { get; private set; }
+    public float wallSlideSlowMultiplier = 0.5f;
+
+
+    [Header("Attack details")]
+    [Tooltip("连击窗口（秒）：一次攻击结束之后，多久之内再按攻击键，仍然算作连击、接着上一段往下打。\n" +
+             "调大 = 手感更宽容（老师用的是 1）；调成 0 = 每次都从第 1 段重新开始。")]
+    public float comboResetTime = 1f;
+    public Vector2 jumpAttackVelocity;
+
+    [Header("Dash details")]
+    public float dashSpeed = 10f;
+    public float dashDuration = 0.2f;
+
+    [Header("Block details")]
+    [Tooltip("按下格挡键之后的多少秒之内挨打，都算完美格挡（不掉血、不击退）。\n" +
+             "这是纯时间判定，跟动画播到哪一段无关：设成 0.3，那么即使已经进了 pose，前 0.3 秒内挨打也还是完美。\n" +
+             "唯一挡不住的是 end 后摇 —— 那一段本来就不格挡。")]
+    public float perfectBlockWindow = 0.2f;
+
+    [Tooltip("普通格挡吃多少伤害（0.4 = 只吃 40%）。")]
+    [Range(0f, 1f)] public float blockDamageMultiplier = 0.4f;
+
+    // 冷却 / 解锁都不在这里：问 Player_SkillManager（场景里的技能总管）。
+    // Player 只管"怎么冲、怎么挡"，不存技能数值。
+
+
+    public float jumpForce = 5;
+    public float wallJumpForceX = 5;
+    public float wallJumpForceY = 5;
+    public float inAirMoveMultiplier = .7f;
+
+
+
+
+    public Player_IdleState idleState;
+    public Player_MoveState moveState;
+    public Player_JumpState jumpState;
+    public Player_FallState fallState;
+    public Player_BasicAttackState basicAttackState;
+    public Player_DashState dashState;
+    public Player_WallSlideState wallSlideState;
+    public Player_WallJumpState wallJumpState;
+    public Player_JumpAttackState jumpAttackState;
+    public Player_DeadState deadState;
+    public Player_BlockState blockState;
+
+    /// <summary>
+    /// 现在是不是在格挡状态里。给 Player_Health 判断用 —— 那边不必自己去碰 stateMachine。
+    /// </summary>
+    public bool IsInBlockState => stateMachine.currentState == blockState;
+
+    [Header("表现层")]
+    [Tooltip("挂在同一个 Player 上的 Player_VFX，运行时会自动抓一次")]
+    public Player_VFX vfx;
+
+    public override void Awake()
+    {
+        base.Awake();
+
+        vfx = GetComponent<Player_VFX>();
+
+        // 技能相关的（数据/解锁/冷却）两个 SO 都不在 Player 上，
+        // 全在场景里的 Player_SkillManager 上，由它统一提供。
+        // 最常见的接线漏项：忘了把 Canvas 上的 UI 组件拖进来，
+        // 结果按 Tab 什么都不发生、也不报错。这里提前吼一声，省得猜。
+        if (ui == null)
+            Debug.LogWarning("Player：UI 字段没有拖（把 Canvas 上的 UI 组件拖到 Player 的 UI 槽位），Tab 打不开技能树", this);
+
+
+        input = new PlayerInputSet();
+
+        // 这里绝对不能再 new 一个 StateMachine:
+        // stateMachine 是 Entity 上的属性,由 Entity.Awake() 创建,全项目只有这一个实例。
+        // 如果在 Player 里再 new 一次,Entity 的动画事件方法(AnimationAttackEndTrigger 等)
+        // 读到的就是 Player 看不见的那个空实例,currentState 为 null -> NullReferenceException。
+
+        idleState = new Player_IdleState(this, stateMachine, "idle");
+        moveState = new Player_MoveState(this, stateMachine,"move");
+        jumpState = new Player_JumpState(this, stateMachine, "jumpFall");
+        fallState = new Player_FallState(this, stateMachine, "jumpFall");
+        basicAttackState = new Player_BasicAttackState(this, stateMachine, "attacking");
+        dashState = new Player_DashState(this, stateMachine, "dash");
+        wallSlideState = new Player_WallSlideState(this, stateMachine, "wallSlide");
+        wallJumpState = new Player_WallJumpState(this, stateMachine, "jumpFall");
+        jumpAttackState = new Player_JumpAttackState(this, stateMachine, "jumpAttack");
+        deadState = new Player_DeadState(this, stateMachine, "isDead");
+        blockState = new Player_BlockState(this, stateMachine, "isBlock");
+
+    }
+
+    private void Start()
+    {
+        stateMachine.Initialize(idleState);
+    }
+
+    protected override void Update()
+    {
+        base.Update();          // 关键:让 Entity.Update() 里的 HandleCollisionDetection() 真的每帧跑一次(先更新 groundDetected)
+
+        // 技能树开关：放在 Player 里而不是某个状态里 —— 任何状态（包括死亡）都能按 Tab。
+        // 用 WasPressedThisFrame 而不是 IsPressed：后者按住不放会每帧翻转，面板会疯狂开关。
+        if (input.Player.SkillTree.WasPressedThisFrame() && ui != null && ui.skillTree != null)
+            ui.skillTree.Toggle();
+
+        // 死亡统一入口：所有状态每帧都会经过这里，所以在任何一个状态里死掉都能被抓走。
+        // 放在 stateMachine.Update() 之前 —— 旧状态这一帧根本来不及跑 Update，
+        // 就不存在"刚切去死亡，子类剩下的代码又把它切成 idle"这种抢权问题。
+        // currentState != deadState 不能省：ChangeState 没有同状态保护，少了它每帧重进一次死亡状态。
+        if (health != null && health.isDead && stateMachine.currentState != deadState)
+            stateMachine.ChangeState(deadState);
+
+        stateMachine.Update();  // 再跑状态机,这样状态机读到的 groundDetected 是这一帧的值
+    }
+
+
+    private void OnEnable()
+    {
+        input.Enable();
+
+        input.Player.Move.performed += ctx => moveInput = ctx.ReadValue<Vector2>();//wasd移动
+        input.Player.Move.canceled += ctx => moveInput = Vector2.zero;//停止移动
+
+    }
+
+    private void OnDisable()
+    {
+        input.Disable();
+    }
+
+   
+}
