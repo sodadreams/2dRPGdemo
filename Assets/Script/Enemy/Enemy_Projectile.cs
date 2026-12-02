@@ -48,7 +48,7 @@ public class Enemy_Projectile : MonoBehaviour
 
     private void Start()
     {
-        // 临时诊断：确认速度真的写进去了。如果这里速度是 0，说明 Setup 没被调用或 rb 被物理约束住了
+        //确认速度真的写进去了。如果这里速度是 0，说明 Setup 没被调用或 rb 被物理约束住了
        
         Destroy(gameObject, lifetime);
     }
@@ -65,7 +65,7 @@ public class Enemy_Projectile : MonoBehaviour
         IDamagable damagable = other.GetComponentInParent<IDamagable>();
 
         // 穿透"只是检测用"的触发体：GroundCheck / WallCheck / 视野框 / 拾取范围之类。
-        // 以前不看这个，"撞到任何碰撞体就自杀"会把飞过敌人头顶的子弹当场干掉
+       
         if (damagable == null && other.isTrigger)
             return;
 

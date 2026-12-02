@@ -48,17 +48,5 @@ public class EnemyState : EntityState
             stateMachine.ChangeState(enemy.idleState);
             return;
         }
-
-        // ---- 决策点 3：转阶段 ----
-        // 全项目唯一的转阶段入口。别在每个状态里各写一遍，漏一个就永远不转。
-        // 三个条件缺一不可：
-        //   phaseTwoPending  血量到线了（由 Enemy.HandleHealthChanged 置位）
-        //   phase == 1       还没进过二阶段，防止重复触发
-        //   不是本状态      防止转阶段演出自己被自己再拉一次
-        if (enemy.phaseTwoPending && enemy.phase == 1
-            && stateMachine.currentState != enemy.phaseTwoState)
-        {
-            stateMachine.ChangeState(enemy.phaseTwoState);
-        }
     }
 }

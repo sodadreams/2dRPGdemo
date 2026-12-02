@@ -18,8 +18,6 @@ public class Enemy : Entity
     [Header("攻击节奏")]
     [Tooltip("两次出手之间的最小间隔（秒）")]
     public float attackCooldown = 1.2f;
-    [Tooltip("二阶段用的间隔，一般比一阶段短")]
-    public float phaseTwoCooldown = .7f;
 
     [Header("移动 / 悬停")]
     public float moveSpeed = 2f;
@@ -31,10 +29,6 @@ public class Enemy : Entity
     [Tooltip("勾上 = Awake 时把重力关掉（浮空敌人）。以后要做地面敌人就取消勾选")]
     public bool isFlying = true;
 
-    [Header("转阶段")]
-    [Tooltip("血量掉到这个比例以下就转二阶段")]
-    public float phaseTwoHpPercent = .5f;
-
     [Header("调试")]
     [Tooltip("勾上会在每次切换状态时打一行日志。排查完记得关掉，不然控制台很吵")]
     public bool debugStateLog = true;
@@ -42,8 +36,6 @@ public class Enemy : Entity
     //=========================================================
     //  运行时状态（不要在 Inspector 里改）
     //=========================================================
-    [HideInInspector] public int phase = 1;
-    [HideInInspector] public bool phaseTwoPending;   // 血量到线了，等状态来接管
     [HideInInspector] public float nextAttackTime;   // 下一次允许出手的时间点（Time.time）
 
     /// 玩家。只会在 Start 里抓一次，之后每帧复用
@@ -55,8 +47,6 @@ public class Enemy : Entity
     public bool TargetIsDead => targetPlayer != null && targetPlayer.health != null && targetPlayer.health.isDead;
     /// 投掷出口，可能为空（只做近战的敌人可以不挂）
     public Enemy_Launcher launcher { get; private set; }
-    /// 如果挂了 Enemy_Health 才有值（用来开转阶段无敌）
-    public Enemy_Health enemyHealth { get; private set; }
 
     //=========================================================
     //  状态实例
@@ -65,7 +55,6 @@ public class Enemy : Entity
     public Enemy_MoveState moveState;
     public Enemy_MeleeState meleeState;
     public Enemy_ThrowState throwState;
-    public Enemy_PhaseTwoState phaseTwoState;
     public Enemy_DeathState deathState;
 
     public override void Awake()
@@ -73,7 +62,6 @@ public class Enemy : Entity
         base.Awake();               // Entity.Awake：anim / rb / stats / health / stateMachine
 
         launcher = GetComponent<Enemy_Launcher>();
-        enemyHealth = GetComponent<Enemy_Health>();
 
         // 搭预制体时最容易漏的就是这两个。这里一次性说清楚，省得后面在 Start / Update 里炸成一堆空引用
         if (rb == null || health == null)
@@ -94,7 +82,6 @@ public class Enemy : Entity
         moveState = new Enemy_MoveState(this, stateMachine, "move");
         meleeState = new Enemy_MeleeState(this, stateMachine, "attack");
         throwState = new Enemy_ThrowState(this, stateMachine, "throw");
-        phaseTwoState = new Enemy_PhaseTwoState(this, stateMachine, "phaseChange");
         deathState = new Enemy_DeathState(this, stateMachine, "die");
     }
 
@@ -113,9 +100,6 @@ public class Enemy : Entity
         else
             Debug.LogWarning($"{name} 没找到 Tag 为 Player 的物体，它不会动。检查 Player 的 Tag 是不是设成了 Player", this);
 
-        // 血量回调只置标志，不在这里切状态（原因见 EnemyState.Update 的注释）
-        health.OnHealthChanged += HandleHealthChanged;
-
         stateMachine.Initialize(idleState);
     }
 
@@ -124,12 +108,6 @@ public class Enemy : Entity
         // 故意不调 base.Update()：那一句是地面 / 墙壁检测，浮空敌人根本用不上，
         // 而且它读 groundCheck / wallCheck_1 / wallCheck_2，没拖就是每帧一个空引用（场景会看起来像卡死）。
         stateMachine.Update();
-    }
-
-    private void OnDestroy()
-    {
-        if (health != null)
-            health.OnHealthChanged -= HandleHealthChanged;
     }
 
     //=========================================================
@@ -188,12 +166,5 @@ public class Enemy : Entity
         }
 
         throwState.OnThrowEvent();
-    }
-
-    private void HandleHealthChanged(float current, float max)
-    {
-        if (phase != 1 || phaseTwoPending) return;      // 已经触发过就不再触发
-        if (current <= max * phaseTwoHpPercent)
-            phaseTwoPending = true;
     }
 }

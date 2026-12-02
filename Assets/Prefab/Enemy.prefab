@@ -209,15 +209,11 @@ MonoBehaviour:
   meleeRange: 2
   throwRange: 7
   attackCooldown: 2
-  phaseTwoCooldown: 1
   moveSpeed: 1
   hoverAmplitude: 0.12
   hoverSpeed: 2
   isFlying: 1
-  phaseTwoHpPercent: 0.5
   debugStateLog: 1
-  phase: 1
-  phaseTwoPending: 0
   nextAttackTime: 0
 --- !u!114 &5829986217719186488
 MonoBehaviour:

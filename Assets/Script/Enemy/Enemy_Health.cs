@@ -1,13 +1,15 @@
 using System.Collections;
 using UnityEngine;
 
-/// 敌人血量。只加两样东西：转阶段无敌开关 + 受击闪白。
+/// 敌人血量。只加两样东西：一个通用无敌开关 + 受击闪白。
 ///
 /// Entity_Health 已经把伤害结算、事件、死亡全都写好了，所以这里几乎不用动脑子，
 /// 只覆写两个早就留好的 virtual 钩子。
 public class Enemy_Health : Entity_Health
 {
-    [Tooltip("转阶段演出期间由 Enemy_PhaseTwoState 打开，期间不吃任何伤害")]
+    // 无敌开关：目前没有任何地方打开它，留着给"过场无敌""死后延迟消失"这类需求。
+    // 需要时在任意地方写 enemyHealth.invulnerable = true 即可，伤害链路的第一个判断就会放行。
+    [Tooltip("打开后不吃任何伤害（AttackEvaded 读它）")]
     [HideInInspector] public bool invulnerable;
 
     /// 基类 TakeDamage 第一步就会问它：这一下是不是无效了

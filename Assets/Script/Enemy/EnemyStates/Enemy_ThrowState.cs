@@ -68,7 +68,7 @@ public class Enemy_ThrowState : EnemyState
 
     public override void Exit()
     {
-        // 动画里没有 ThrowTrigger 事件（或这一轮被死亡/转阶段打断）时，扔不出去就该响一声，
+        // 动画里没有 ThrowTrigger 事件（或这一轮被死亡打断）时，扔不出去就该响一声，
         // 不要默默吞掉——否则表现就是"敌人抬手了但没子弹"，很难查
         if (!thrown && !enemy.health.isDead)
             Debug.LogWarning($"{enemy.name} 这一轮投掷没有触发 ThrowTrigger 动画事件，没扔出东西。" +
