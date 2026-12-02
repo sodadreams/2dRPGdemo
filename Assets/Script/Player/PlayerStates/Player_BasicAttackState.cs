@@ -22,7 +22,6 @@ using UnityEngine;
 public class Player_BasicAttackState : PlayerState
 {
     //=================== 绑定动画器数据 ====================
-    // ↓↓↓ 必须和 Animator 参数面板里的参数名一字不差 ↓↓↓
     private const string ComboStepParam = "comboStep";   // Int     打到第几段
     private const string IsRecoverParam = "isRecover";   // Bool    这一段播完是收招还是接下一段
     private const string StepEndParam = "stepEnd";       // Trigger 脚本通知"这一段结束了"
@@ -35,6 +34,7 @@ public class Player_BasicAttackState : PlayerState
     private bool inRecoverPhase;              // 现在是不是收招阶段
     private bool leaving;                     // 防止收招结束时被切两次状态
     private float lastComboEndTime;           // 上一次攻击是什么时候结束的(时间戳,连击窗口的起点)
+    private float attackVelocityTimer;
     
 
     public Player_BasicAttackState(Player player, StateMachine stateMachine, string stateName)
@@ -61,6 +61,7 @@ public class Player_BasicAttackState : PlayerState
         // 上传参数,之后动画器自己走:basicAttack -> empty -> Attack1
         anim.SetInteger(ComboStepParam, CurrentComboStep);
         anim.SetBool(IsRecoverParam, false);
+        ApplyAttackVelocity();
     }
 
 
@@ -70,7 +71,7 @@ public class Player_BasicAttackState : PlayerState
 
 
 
-
+        HandleAttackVelocity();
 
         // 缓存输入:这一段里按过就算数,不用卡在某一帧按
         if (input.Player.Attack.WasPerformedThisFrame())
@@ -130,6 +131,10 @@ public class Player_BasicAttackState : PlayerState
 
             anim.SetInteger(ComboStepParam, CurrentComboStep);
             anim.SetBool(IsRecoverParam, false);
+
+            // 关键一行：段与段之间不会再走 Enter()，状态一直是本状态。
+            // 不在这里补一次，第 2/3/4 段就没有"后座"了 —— 表现就是"狂点攻击，后座消失"。
+            ApplyAttackVelocity();
         }
         else
         {
@@ -169,7 +174,30 @@ public class Player_BasicAttackState : PlayerState
             CurrentComboStep = FirstComboStep;
     }
 
+    private void ApplyAttackVelocity()
+    {
+        // 保险：Inspector 里没填 attackVelocity 时，直接跳过而不是抛 IndexOutOfRange。
+        // 数组只有 3 个元素也照样能用（第 4 段借用最后一个）。
+        if (player.attackVelocity == null || player.attackVelocity.Length == 0)
+        {
+            player.SetVelocity(0, rb.linearVelocity.y);
+            return;
+        }
 
-    
+        int index = Mathf.Clamp(CurrentComboStep - 1, 0, player.attackVelocity.Length - 1);
+        Vector2 attackVelocity = player.attackVelocity[index];
+
+        attackVelocityTimer = player.attackVelocityDuration;
+        player.SetVelocity(attackVelocity.x * player.facingDir, attackVelocity.y);
+    }
+
+    private void HandleAttackVelocity()
+    {
+        attackVelocityTimer -= Time.deltaTime;
+
+        if (attackVelocityTimer < 0)
+            player.SetVelocity(0, rb.linearVelocity.y);
+
+    }
 
 }
