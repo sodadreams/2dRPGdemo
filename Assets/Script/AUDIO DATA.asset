@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2f22f07c853a54489199f3a06b64649, type: 3}
+  m_Name: AUDIO DATA
+  m_EditorClassIdentifier: 
+  player:
+  - audioName: domain
+    clips:
+    - {fileID: 8300000, guid: 11c146c834b0d884fb6e11c3fe5977fe, type: 3}
+    volume: 0.4
+  uiAudio: []
+  music:
+  - audioName: bgm
+    clips:
+    - {fileID: 8300000, guid: f3200b6572508ee409099e04ec06208b, type: 3}
+    volume: 0.3
