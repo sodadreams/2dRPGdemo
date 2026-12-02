@@ -2,7 +2,7 @@
 
 **一句话**：一个人用 Unity 6 做的 2D 横版动作游戏 —— 砍、挡、闪、放大招，从进入战斗到死亡重开全流程可玩。
 
-**[🎬 看 60 秒演示视频](https://b23.tv/8oGgZ8G)** ｜ **[⬇️ 下载试玩](https://github.com/sodadreams/demo/releases/latest)**
+**[🎬 看 60 秒演示视频](https://b23.tv/8oGgZ8G)** ｜ **[⬇️ 下载试玩](https://github.com/sodadreams/2dRPGdemo/releases/latest)**
 
 <!-- TODO 1: 做好 GIF（10~15 秒，宽 960）放到 docs/preview.gif，然后去掉下面这行的注释 -->
 <!-- ![演示 GIF](docs/preview.gif) -->
@@ -53,7 +53,7 @@
 
 ## 下载试玩
 
-到 [Releases](https://github.com/sodadreams/demo/releases) 下载 zip，解压后双击 exe（无需安装，无需 Unity）。
+到 [Releases](https://github.com/sodadreams/2dRPGdemo/releases) 下载 zip，解压后双击 exe（无需安装，无需 Unity）。
 
 想在编辑器里跑：Unity **6000.0.61f1**，打开 `Assets/Scenes/SampleScene.unity` 直接 Play。
 
