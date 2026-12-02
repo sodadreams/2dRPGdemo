@@ -103,4 +103,4 @@ Assets/Script/
 
 ---
 
-<sub>骨架最初来自公开教程，之后重写了受击硬直与击退、死亡演出与重开、回血光环、领域展开、音频系统、连击冲量逻辑。设计取舍与踩坑记录见 `Assets/Script/ARCHITECTURE.md`。</sub>
+
