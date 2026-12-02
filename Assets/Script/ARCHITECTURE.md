@@ -4,7 +4,7 @@
 >
 > **引擎**：Unity 6（`rb.linearVelocity`，不是已废弃的 `rb.velocity`）｜URP 2D｜新输入系统
 >
-> **最后更新**：玩家 / 敌人「死亡流程」落地之后（停输入、尸体落地、敌人回 idle），见第 17 节。连击、冲刺、壁滑、墙跳、跳劈、伤害链路、特效第一层、敌人实战（远程 / 近战 / 转阶段 / 死亡）均已跑通并实测。
+> **最后更新**：玩家 / 敌人「死亡流程」落地之后（停输入、尸体落地、敌人回 idle），见第 17 节。连击、冲刺、壁滑、墙跳、跳劈、伤害链路、特效第一层、敌人实战（远程 / 近战 / 死亡）均已跑通并实测。
 
 ---
 
@@ -29,7 +29,7 @@
 | 血条 UI | ✅ | `HealthBarUI`，玩家和敌人共用；场景里已有 Player 的实例 |
 | **攻击判定** | ✅ 代码通 | `Entity_Combat` / `Player_Combat` / `AttackData` / `StatMultiplierData`，**场景里尚未实测** |
 | 元素伤害 | ⚠️ 半成 | 公式有了，但**不吃总伤 / 段倍率**；「最高伤害并列 → None」的判定还没写进文件 |
-| 敌人 | ✅ 可实战 | 远程投掷（动画事件驱动）/ 近战 / 转阶段 / 死亡消失全部跑通，见第 16 节 |
+| 敌人 | ✅ 可实战 | 远程投掷（动画事件驱动）/ 近战 / 死亡消失全部跑通，见第 16 节 |
 | 玩家死亡 | ✅ | 停输入、尸体留在地上、敌人回 idle，见第 17 节；**死亡 CG / 重开场景还没接** |
 | 受击硬直 | ⬜ 未做 | 只有闪白 + 击退，没有控制锁定 |
 | VFX | ⚠️ 起步 | `Entity_VFX`（残影 + `SpawnVFX`）/ `Player_VFX`（dash 起步），见第 15 节 |
@@ -102,17 +102,16 @@
 | `Assets/Graphics/background/CastleTiles.png` | 城堡 tileset（32×32 切片，**PPU 已改为 32**） |
 | `Assets/Tiles/CastleTiles_0..50.asset` | 51 个 Tile 资源，都还在 |
 
-### 3.5 敌人（浮空远程 + 近战 + 转阶段，框架已搭，见第 16 节）
+### 3.5 敌人（浮空远程 + 近战，框架已搭，见第 16 节）
 
 | 文件 | 职责 |
 |---|---|
-| `Assets/Script/Enemy/Enemy.cs` | 敌人根组件：感知距离 / 攻击节奏 / 悬停 / 转阶段阈值 + 全部状态实例 + 给状态用的小工具（`DirToTarget` / `FaceDirection` / `HoverVelocity` / `CanAttack`） |
-| `Assets/Script/Enemy/EnemyStates/EnemyState.cs` | 敌人状态基类。**三个统一决策都在这里**：自己死亡 → `die`；玩家死亡 → 回 `idle`；`phaseTwoPending` → PhaseTwo。所以每个状态都不用自己写 |
+| `Assets/Script/Enemy/Enemy.cs` | 敌人根组件：感知距离 / 攻击节奏 / 悬停 + 全部状态实例 + 给状态用的小工具（`DirToTarget` / `FaceDirection` / `HoverVelocity` / `CanAttack`） |
+| `Assets/Script/Enemy/EnemyStates/EnemyState.cs` | 敌人状态基类。**两个统一决策都在这里**：自己死亡 → `die`；玩家死亡 → 回 `idle`。所以每个状态都不用自己写 |
 | `Assets/Script/Enemy/EnemyStates/Enemy_IdleState.cs` | 待机悬停，进视野 → Move |
 | `Assets/Script/Enemy/EnemyStates/Enemy_MoveState.cs` | 敌人的"大脑"：维持对峙距离 + 决定近战还是投掷 |
 | `Assets/Script/Enemy/EnemyStates/Enemy_MeleeState.cs` | 近战：原地转身 → 播动画（伤害靠动画事件 `AttackTrigger`） |
 | `Assets/Script/Enemy/EnemyStates/Enemy_ThrowState.cs` | 远程：播动画，**动画事件 `ThrowTrigger` 到的那一帧才出手**（`Enemy.ThrowProjectile()` → `OnThrowEvent()`），不是计时器 |
-| `Assets/Script/Enemy/EnemyStates/Enemy_PhaseTwoState.cs` | 转阶段演出：定住 + 无敌 + 播变身动画，`Exit()` 时才真正改数值 |
 | `Assets/Script/Enemy/EnemyStates/Enemy_DeathState.cs` | 死亡：停住、保留重力让它落到地上、`rb.excludeLayers` 排除 `Player`/`Enemy`（**不关 Collider**，关了会穿过地板掉出去）、播死亡动画、10 秒后销毁 |
 | `Assets/Script/Enemy/Enemy_Health.cs` | `Entity_Health` 子类：只加 `invulnerable` 开关 + 受击闪白 |
 | `Assets/Script/Enemy/Enemy_Launcher.cs` | 投掷出口：算好 `AttackData` 塞给飞行物，偏移随朝向镜像 |
@@ -159,12 +158,11 @@ EntityState                      ← stateName / stateTimer / animStartOver / an
    ├─ Player_JumpAttackState     ← 直接继承 PlayerState
    └─ Player_DeadState           ← 直接继承 PlayerState（停输入 / 尸体留在地上，见第 17 节）
 
-EnemyState                       ← 同上，另外在 Update() 里统一做三个决策
+EnemyState                       ← 同上，另外在 Update() 里统一做两个决策
 ├─ Enemy_IdleState               ← 悬停；玩家死了就老实待着
 ├─ Enemy_MoveState               ← 敌人的"大脑"：走位 + 决定近战还是投掷
 ├─ Enemy_MeleeState
 ├─ Enemy_ThrowState
-├─ Enemy_PhaseTwoState           ← 转阶段演出（无敌 + 定身）
 └─ Enemy_DeathState              ← 死亡：落地 + 延迟销毁
 ```
 
@@ -172,7 +170,7 @@ EnemyState                       ← 同上，另外在 Update() 里统一做三
 
 **dash 的触发写在 `PlayerState.Update()`（所有 Player 状态的公共父类）里**，带 `stateMachine.currentState != player.dashState` 保护，防止冲刺中再按 Shift 重开导致 `dashPhase` 倒退卡死；解锁与冷却判断统一问 `Player_SkillManager.CanUseDash`（见第 17 节）。
 
-**敌人的三个统一决策写在 `EnemyState.Update()`**：自己死亡 → `die`；**玩家死亡 → 回 `idle`**；`phaseTwoPending` → `phaseChange`。
+**敌人的两个统一决策写在 `EnemyState.Update()`**：自己死亡 → `die`；**玩家死亡 → 回 `idle`**。
 
 ### 5.1 玩家手感数值（`Player` 上的公开字段，Inspector 可调）
 
@@ -208,7 +206,7 @@ Animator 挂在子物体 `Player/Animator` 上，而 **Unity 的动画事件只�
 | AnimationEvent Function | 中转方法 | 语义 | 用在谁身上 |
 |---|---|---|---|
 | `Anim_StartOver` | `Entity.AnimationStartOver()` → 当前状态 `AnimStartOver()` | **这一段**播完了（推进 / 换阶段） | 玩家：BasicAttack / Dash / WallSlide / JumpAttack |
-| `Anim_EndOver` | `Entity.AnimationEndOver()` → 当前状态 `AnimEndOver()` | **整个流程**播完了（真正离开状态） | 玩家同上；敌人 attack / throw / die / phaseChange |
+| `Anim_EndOver` | `Entity.AnimationEndOver()` → 当前状态 `AnimEndOver()` | **整个流程**播完了（真正离开状态） | 玩家同上；敌人 attack / throw / die |
 | `AttackTrigger` | `AnimationEventReceiver.AttackTrigger()` → `Entity_Combat.PerformAttack()` | **这一帧造成伤害** | 玩家 + 敌人近战 |
 | `ThrowTrigger` | `AnimationEventReceiver.ThrowTrigger()` → `Enemy.ThrowProjectile()` → `Enemy_ThrowState.OnThrowEvent()` | **这一帧松手**，扔出投掷物 | 只有敌人远程 |
 
@@ -659,7 +657,7 @@ Entry ─▶ Empty ─▶ Dash_Start ──[dashStartOver == true]──▶ Dash
 2. **元素伤害补完**：`Entity_Stats.GetElementalDamage` 里的 `totalMutiplier` 参数**从未被使用**，元素伤害目前不吃总伤倍率；「最高元素并列时退化成 `None`」那条判定也还没写。
 3. **同一敌人多个 Collider 会重复结算**：`OverlapBoxAll` 每命中一个 Collider 就 `TakeDamage` 一次，需要按 `IDamagable` 用 `HashSet` 去重。
 4. **修瓦片材质**：见第 9 节「问题二」。
-5. **敌人打磨**：远程 / 近战 / 转阶段 / 死亡已全部实测跑通。剩下的都在 16.7 的留白里：受击硬直、巡逻、多段弹幕、掉落。
+5. **敌人打磨**：远程 / 近战 / 死亡已全部实测跑通。剩下的都在 16.7 的留白里：受击硬直、巡逻、多段弹幕、掉落。
 6. **受击锁定状态**：否则击退会被 `Player_MoveState` 每帧覆写。
 7. **死亡之后** ✅ 已落地：死亡黑幕 / 「PRESS R TO RESTART」/ 重开场景都在 `Assets/Script/UI/GameOverSequence.cs`，做法见 17.5。
 8. **VFX**：第一层已落地（残影 + 一次性特效原语 + dash 接线），见第 15 节；剩下的是一次性预制体（尘土 / 刀光）、池化、屏幕震动。
@@ -742,7 +740,7 @@ Player_DashState.Exit()  → player.vfx.PlayDashEnd()     （停残影）
 
 ---
 
-## 16. 敌人（浮空远程 + 近战 + 转阶段）
+## 16. 敌人（浮空远程 + 近战）
 
 ### 16.1 为什么这么分层
 
@@ -750,7 +748,6 @@ Player_DashState.Exit()  → player.vfx.PlayDashEnd()     （停残影）
 |---|---|
 | `Enemy` 持有全部状态实例，状态类**不 new StateMachine** | `stateMachine` 是 `Entity` 的属性、由 `Entity.Awake()` 创建。另 new 一个的话，`Entity` 的动画事件方法读到的是另一个空实例（`currentState == null`） |
 | 攻击决策只写在 `Enemy_MoveState` | 它同时是敌人的"大脑"。以后加第三种攻击，只改这一处，不用碰其它状态的转移条件 |
-| 转阶段检查写在基类 `EnemyState.Update()` | 写一次，所有状态自动生效（含"被打的时候突然转阶段"） |
 | 攻击状态只做三件事：播动画 / 到点出手 / 播完回 Move | 和玩家 `Player_BasicAttackState` 一个思路，别在攻击状态里再做决策 |
 | 近战伤害走动画事件，远程出手也走动画事件 | 近战 `AttackTrigger`、远程 `ThrowTrigger`，都是"动画播到那一帧才生效"，改动画节奏不需要改代码。代价是 `AnimationEventReceiver` 多了两个入口方法 |
 
@@ -760,18 +757,23 @@ Player_DashState.Exit()  → player.vfx.PlayDashEnd()     （停残影）
 idle ──看见玩家──→ move ──太近──→ melee ──播完──→ move
                       │──够得着──→ throw ──播完──→ move
                       └──超出视野──→ idle
-任意状态 ──血量 ≤ 50%──→ phaseChange ──播完──→ idle（phase=2，冷却变短）
 任意状态 ──血量 = 0 ──→ die ──播完 + 延迟──→ 销毁
 ```
 
 - `die` 一旦进入就不会再出去，不需要跟别的状态抢。
-- `phaseChange` 只触发一次：`Enter()` 立刻消费掉 `phaseTwoPending`，`phase` 到 `Exit()` 才改成 2。
 
-### 16.3 转阶段为什么分 Enter / Exit 两个时刻
+### 16.3 转阶段已删掉（一个被主动砍掉的功能）
 
-- `Enter()`：关掉 `phaseTwoPending` + 打开 `invulnerable`（演出期间不吃伤害，否则可能被一刀打死）、定住不动。
-- `Exit()`：才 `phase = 2` 并改 `attackCooldown`。
-- 分开的意义：让"演出中"和"已进入二阶段"是两个明确不同的时刻。如果 Enter 里就改 `phase`，基类那句 `if (phase != 1) return;` 会立刻失效，看起来也没问题，但状态机里就没有任何地方能知道"这只是一个过场"了。
+这个功能原本是做完的：血量 ≤ 50% → `phaseChange` 定身演出 + 无敌 → 播完冷却变短。后来删了，理由：
+
+- 只有一个敌人、一场遭遇，玩家永远打不到"第二次见到它变强"的地步 —— **演出的成本（一段动画、一个无敌窗口、一组阈值和冷却参数）换不回玩家能感觉到的任何东西**。
+- 它占着 `Enemy` 上一整个 `[Header]`、一个状态类、一个 Animator Bool 和一个 1.5 秒兜底超时，全都只为了在演示里播一次。
+
+删掉的东西：`Enemy_PhaseTwoState.cs` 整份、`Enemy` 上的 `phase` / `phaseTwoPending` / `phaseTwoHpPercent` / `phaseTwoCooldown` / `enemyHealth`、`EnemyState.Update()` 的决策点 3、`Enemy.HandleHealthChanged()` 以及它对 `OnHealthChanged` 的订阅。
+
+`Enemy_Health.invulnerable` **留着了** —— 它本来就不只服务于转阶段，"过场无敌""死后延迟消失"直接置 `true` 就能用。
+
+> 面试可以讲这条：**能删掉自己做过的功能，比能一直加功能更值钱**。判断标准只有一句 —— 这套东西的成本有没有换回玩家能感知到的东西。
 
 ### 16.4 投掷物为什么只拿三个数
 
@@ -790,14 +792,14 @@ idle ──看见玩家──→ move ──太近──→ melee ──播完�
 | 用 `facingDir` 判断朝向 | 出招方向反了 / 概率性反 | 转身是 `SetVelocity → HandleFlip` 干的，同一帧里可能还是旧值。一律用 `DirToTarget()` 现算 |
 | `spawnOffset` 不镜像 | 朝左扔时飞行物从背后冒出来 | `offset.x *= dir`（`Enemy_Launcher` 里已经写了） |
 | Animator 里少了 bool 参数 | 状态切不过去，Console 报 `Parameter 'xxx' does not exist` | `EntityState` 用 `stateName` 字符串直接 `SetBool`，**参数名必须和 new 状态时传的字符串一模一样** |
-| 攻击动画没挂 `Anim_EndOver` / `ThrowTrigger` | 敌人卡在攻击状态不动，或扔不出东西 | 状态里留了兜底超时（melee / throw 1.2 秒，die / phaseChange 1.5 秒）；`Enemy_ThrowState.Exit()` 里若一次都没扔会打 warning，这就是"动画事件没挂"的提示 |
+| 攻击动画没挂 `Anim_EndOver` / `ThrowTrigger` | 敌人卡在攻击状态不动，或扔不出东西 | 状态里留了兜底超时（melee / throw 1.2 秒，die 1.5 秒）；`Enemy_ThrowState.Exit()` 里若一次都没扔会打 warning，这就是"动画事件没挂"的提示 |
 
 ### 16.6 接下来在 Unity 里做的事（按顺序）
 
 1. **建层和 Tag**：新建 `Enemy` 层 → 敌人预制体设成这层；敌人身上的 `Entity_Combat.whatIsTarget` 勾 `Player`；玩家的 `Entity_Combat.whatIsTarget` 勾 `Enemy`。
 2. **搭敌人预制体**（根物体挂这些）：`Enemy` + `Entity_Stats` + `Enemy_Health` + `Entity_Combat` + `Enemy_Launcher` + `Rigidbody2D`（Gravity 0、Freeze Rotation Z）+ 一个 Collider2D + `HealthBarUI`（Target 留空自动绑）。子物体 `Animator` 挂 Animator + SpriteRenderer + `AnimationEventReceiver`。
 3. **填数值**：`Entity_Stats.offense.physicalDamage` / `defense.maxHp` 之类，`Enemy` 上的 `sightRange` / `keepDistance` / `meleeRange` / `throwRange` / `attackCooldown`。
-4. **做 Animator**：idle / move / attack / throw / phaseChange / die 六个 clip，**Bool 参数名必须叫 `idle` / `move` / `attack` / `throw` / `phaseChange` / `die`**；attack / throw / phaseChange / die 关掉 Loop Time，并挂动画事件：attack 出手那一帧 `AttackTrigger`、throw 松手那一帧 `ThrowTrigger`、四段都在最后一帧 `Anim_EndOver`。
+4. **做 Animator**：idle / move / attack / throw / die 五个 clip，**Bool 参数名必须叫 `idle` / `move` / `attack` / `throw` / `die`**；attack / throw / die 关掉 Loop Time，并挂动画事件：attack 出手那一帧 `AttackTrigger`、throw 松手那一帧 `ThrowTrigger`、三段都在最后一帧 `Anim_EndOver`。
 5. **做投掷物预制体**：`Enemy_Projectile` + `Rigidbody2D`（Body Type = Dynamic、Gravity = 0、Collision = Trigger）+ CircleCollider2D（Is Trigger）。拖到 `Enemy_Launcher.projectilePrefab`。
 6. **配 `spawnOffset`**：让飞行物从手里冒出来，不是从身体中心。
 7. **测试**：放一个敌人 → 玩家进视野看它是否靠近/后撤 → 贴脸看近战是否掉血 → 站远看投掷物是否飞过来并掉血 → 打它到 50% 看是否定住变身且不吃伤害 → 打死看是否播动画并销毁。
@@ -857,7 +859,7 @@ protected override void Update()
 private Player targetPlayer;    // Start 里 GetComponent<Player>() 存一份
 public bool TargetIsDead => targetPlayer != null && targetPlayer.health != null && targetPlayer.health.isDead;
 
-// Assets/Script/Enemy/EnemyStates/EnemyState.cs —— 和"自己死亡""转阶段"并排的第三个决策点
+// Assets/Script/Enemy/EnemyStates/EnemyState.cs —— 和"自己死亡"并排的第二个决策点
 if (enemy.TargetIsDead && stateMachine.currentState != enemy.idleState)
 {
     stateMachine.ChangeState(enemy.idleState);
