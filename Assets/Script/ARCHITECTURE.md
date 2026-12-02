@@ -818,7 +818,7 @@ idle ──看见玩家──→ move ──太近──→ melee ──播完�
 
 ### 17.1 两条路线：轮询 vs 推送
 
-| | 老师的写法（推送） | 本项目的写法（轮询） |
+| | 最初的写法（推送） | 本项目的写法（轮询） |
 |---|---|---|
 | 触发点 | `Entity_Health.Die()` 里调 `entity.EntityDeath()` | 状态机每帧问一句 `health.isDead` |
 | 基类要加什么 | `public virtual void EntityDeath()` | 不用改基类 |
@@ -896,7 +896,7 @@ if (enemy.TargetIsDead && stateMachine.currentState != enemy.idleState)
 8. **R 键随时可重开**（不只在死后），死亡后 0.8 秒内无效（看清自己怎么死的，也防手滑）。不想要"活着也能重开"就关掉 `restartWhenAlive`。
 9. **必须 `DontDestroyOnLoad`，并在 `sceneLoaded` 里重新绑玩家**（这是实测踩出来的坑）：`[RuntimeInitializeOnLoadMethod]` 只在**游戏启动时的第一次场景加载后**跑一次，`LoadScene` 之后**不会重跑**。所以自举出来的物体如果跟着场景一起被销毁，就出现两个症状：① 第一次重开后按重开键再也没反应 ② 重开后的第二局死了也不出黑幕 —— 其实是同一个原因。正确做法是 `DontDestroyOnLoad(go)` + 订阅 `SceneManager.sceneLoaded`，在回调里重新 `FindAnyObjectByType<Player>()` 并订阅 `OnDeath`，同时把 `isDead`、`isRestarting`、黑幕 alpha 全部归零（`isRestarting` 忘了清零同样会让重开键永久失效）。
 
-为什么单独一个组件：状态类不是 MonoBehaviour，跑不了协程；淡入淡出、跳过、`SceneManager.LoadScene` 都属于 UI / 剪辑层。**如果用静态事件（老师的 `OnPlayerDeath`），每个订阅方都要在 `OnDestroy` 退订。**
+为什么单独一个组件：状态类不是 MonoBehaviour，跑不了协程；淡入淡出、跳过、`SceneManager.LoadScene` 都属于 UI / 剪辑层。**如果用静态事件（早期版本的 `OnPlayerDeath` 那种写法），每个订阅方都要在 `OnDestroy` 退订。**
 
 ### 17.6 以后想切到"虚方法推送"的改动清单（现在没做）
 
