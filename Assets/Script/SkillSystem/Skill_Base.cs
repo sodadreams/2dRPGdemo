@@ -26,7 +26,7 @@ public class Skill_Base : MonoBehaviour
 
     /// <summary>现在是不是还在冷却里</summary>
     public bool OnCooldown => Time.time < lastTimeUsed + Cooldown;
-
+    public Player_Health playerHealth => GetComponentInParent<Player_Health>();
     protected virtual void Awake()
     {
         if (player == null) player = GetComponentInParent<Player>();

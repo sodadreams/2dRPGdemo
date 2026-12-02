@@ -78,7 +78,7 @@ public class Entity_Health : MonoBehaviour, IDamagable
     }
 
     /// 子类重写：这一刀是否没生效（闪避 / 无敌帧）
-    protected virtual bool AttackEvaded() => false; //等价于 { return false; }
+    protected virtual bool AttackEvaded() => false; 
 
     /// 子类重写：击退、闪白、音效等受击表现
     protected virtual void DamageEffect(Transform damageDealer, float damage)

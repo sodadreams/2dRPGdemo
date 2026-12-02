@@ -31,7 +31,7 @@ public class Entity_Combat : MonoBehaviour
 
     /// 这次攻击该用第几个检测框（下标从 0 开始）。
     /// 默认按连击段号走：第 1 段用框 0、第 2 段用框 1……
-    ///   段号是 1~4，数组是 0~3，所以减 1；敌人 step 是 0，减 1 得 -1，用 Max 兜回框 0。
+    /// 段号是 1~4，数组是 0~3，所以减 1；敌人 step 是 0，减 1 得 -1，用 Max 兜回框 0。
     /// 不属于连击的招式（比如玩家的下坠攻击）在子类里覆写它，指到自己那个框。
     protected virtual int GetCheckIndex() => Mathf.Max(0, GetCurrentAttackStep() - 1);
 
@@ -81,7 +81,9 @@ public class Entity_Combat : MonoBehaviour
 
 
 
-    protected Collider2D[] GetDetectedColliders(int i)
+    // virtual：子类可以换掉"打到了谁"的算法（玩家在领域展开期间换成圆盘判定），
+    // 但伤害计算仍然只有下面 PerformAttack 这一条路，不重复、不跑偏。
+protected virtual Collider2D[] GetDetectedColliders(int i)
     {
         if (!HasValidCheck(i)) return Array.Empty<Collider2D>();//表示没有这个段的检测框，返回空数组（不是 null，避免外面 foreach 报错）
 

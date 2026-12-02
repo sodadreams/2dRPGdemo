@@ -30,4 +30,21 @@ public class Player_Combat : Entity_Combat
 
         return base.GetCheckIndex();
     }
+
+    /// <summary>
+    /// 领域展开期间：把"刀身那个方框"换成"领域这个圆"。
+    ///
+    /// 注意这里只换"打到了谁"，伤害和段倍率一个字都没动 ——
+    /// 还是 Entity_Combat.PerformAttack 里那套 AttackData(stats, statMultiplier, currentStep)，
+    /// 也就是"领域只改范围、不改倍率"。
+    ///
+    /// 返回 null = 现在没有领域，老老实实用方框。
+    /// </summary>
+    protected override Collider2D[] GetDetectedColliders(int i)
+    {
+        Collider2D[] domainTargets = Skill_DomainExpansion.TryGetDomainTargets();
+        if (domainTargets != null) return domainTargets;
+
+        return base.GetDetectedColliders(i);
+    }
 }
