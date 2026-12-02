@@ -14,7 +14,9 @@ public class Player : Entity
 
     [Header("Attack details")]
     [Tooltip("连击窗口（秒）：一次攻击结束之后，多久之内再按攻击键，仍然算作连击、接着上一段往下打。\n" +
-             "调大 = 手感更宽容（老师用的是 1）；调成 0 = 每次都从第 1 段重新开始。")]
+             "调大 = 手感更宽容 调成 0 = 每次都从第 1 段重新开始。")]
+    public Vector2[] attackVelocity;
+    public float attackVelocityDuration;
     public float comboResetTime = 1f;
     public Vector2 jumpAttackVelocity;
 
@@ -54,11 +56,22 @@ public class Player : Entity
     public Player_JumpAttackState jumpAttackState;
     public Player_DeadState deadState;
     public Player_BlockState blockState;
+    public Player_HitState hitState;
 
     /// <summary>
     /// 现在是不是在格挡状态里。给 Player_Health 判断用 —— 那边不必自己去碰 stateMachine。
     /// </summary>
     public bool IsInBlockState => stateMachine.currentState == blockState;
+
+    [Header("受击硬直")]
+    [Tooltip("被打中后失去控制的时间（秒）。0 = 关掉硬直，只剩一瞬间的击退")]
+    public float hitStunDuration = 0.18f;
+
+    [Tooltip("硬直期间水平速度每秒衰减多少。越大停得越快，越小滑得越远")]
+    public float knockbackDrag = 25f;
+
+    /// <summary>Player_Health 在本物体上，运行时抓一次（伤害/击退参数都在那边）</summary>
+    private Player_Health playerHealth;
 
     [Header("表现层")]
     [Tooltip("挂在同一个 Player 上的 Player_VFX，运行时会自动抓一次")]
@@ -69,6 +82,7 @@ public class Player : Entity
         base.Awake();
 
         vfx = GetComponent<Player_VFX>();
+        playerHealth = GetComponent<Player_Health>();
 
         // 技能相关的（数据/解锁/冷却）两个 SO 都不在 Player 上，
         // 全在场景里的 Player_SkillManager 上，由它统一提供。
@@ -96,6 +110,7 @@ public class Player : Entity
         jumpAttackState = new Player_JumpAttackState(this, stateMachine, "jumpAttack");
         deadState = new Player_DeadState(this, stateMachine, "isDead");
         blockState = new Player_BlockState(this, stateMachine, "isBlock");
+        hitState = new Player_HitState(this, stateMachine, "wasHit");
 
     }
 
@@ -127,6 +142,27 @@ public class Player : Entity
         // currentState != deadState 不能省：ChangeState 没有同状态保护，少了它每帧重进一次死亡状态。
         if (health != null && health.isDead && stateMachine.currentState != deadState)
             stateMachine.ChangeState(deadState);
+
+        // 受击硬直：Player_Health 在 TakeDamage 里只记一个"待处理"标记，真正切状态在这里做。
+        // 理由和"动画事件里只置标记、不 ChangeState"是同一条 —— 伤害是从攻击动画事件那条链路打进来的，
+        // 在那条链路里 ChangeState 会和正在跑的状态抢权限。
+        // 注意：TryConsumeHitStun 必须"无条件先调"，不能塞在 currentState != hitState 后面。
+        // 否则硬直中挨第二下时标记不会被取走，出硬直后过一帧突然又僵一次（脏标记）。
+        if (playerHealth != null
+            && playerHealth.TryConsumeHitStun(out float hitDirX, out float hitForceX, out float hitForceY)
+            && health != null && !health.isDead)
+        {
+            if (stateMachine.currentState == hitState)
+            {
+                // 硬直中又被打了：刷新力度和剩余时长，不重进状态
+                hitState.Refresh(hitDirX, hitForceX, hitForceY);
+            }
+            else
+            {
+                hitState.Prepare(hitDirX, hitForceX, hitForceY);
+                stateMachine.ChangeState(hitState);
+            }
+        }
 
         stateMachine.Update();  // 再跑状态机,这样状态机读到的 groundDetected 是这一帧的值
     }

@@ -11,6 +11,14 @@ public class Player_Health : Entity_Health
     public float knockbackForceX = 5f;
     public float knockbackForceY = 8f;
 
+    // ---- 待处理的受击硬直 ----
+    // 这里只"登记"，不切状态。真正的 ChangeState 在 Player.Update() 里做，
+    // 因为伤害是从攻击动画事件那条链路打进来的，在那条链路里切状态会抢正在跑的 Update。
+    private bool hitStunPending;
+    private float hitStunDirX;
+    private float hitStunForceX;
+    private float hitStunForceY;
+
     [Header("受击闪白")]
     public Color flashColor = new Color(1f, 0.35f, 0.35f, 1f);
     public float flashDuration = 0.12f;
@@ -105,12 +113,41 @@ public class Player_Health : Entity_Health
         {
             float dir = Mathf.Sign(transform.position.x - damageDealer.position.x);//击退方向：从攻击者指向自己的方向
 
+            // 立刻上速度：这一帧就能看见被推开，不用等 Player.Update()
             rb.linearVelocity = new Vector2(dir * knockbackForceX, knockbackForceY);
+
+            // 再登记硬直：光有速度没用 —— 下一个 Update 里 Player_MoveState / IdleState
+            // 会把水平速度重新写一遍，击退只活一帧（这就是原来"看不见击退"的原因）。
+            hitStunPending = true;
+            hitStunDirX = dir;
+            hitStunForceX = knockbackForceX;
+            hitStunForceY = knockbackForceY;
         }
 
         // ---- 闪白 ----
         if (sr != null)
             Flash();
+    }
+
+    /// <summary>
+    /// 取走"有一次受击硬直待处理"。返回 true 时 out 参数给出这次击退的方向与力度。
+    ///
+    /// 为什么不在 DamageEffect 里直接 ChangeState：
+    /// 伤害链路是 攻击动画事件 → Entity_Combat.PerformAttack() → TakeDamage() → 这里，
+    /// 这时候正在跑的那个状态 Update() 还没结束。在那儿切状态，
+    /// 等于同一帧里两处抢着决定"当前状态是谁" —— 表现是偶发的动画鬼畜/速度被覆写。
+    /// 所以这里只登记，由 Player.Update() 在帧初统一消费（和"动画事件只置标记"是同一条铁律）。
+    /// </summary>
+    public bool TryConsumeHitStun(out float dirX, out float forceX, out float forceY)
+    {
+        dirX = hitStunDirX;
+        forceX = hitStunForceX;
+        forceY = hitStunForceY;
+
+        if (!hitStunPending) return false;
+
+        hitStunPending = false;
+        return true;
     }
 
     //受击闪白
