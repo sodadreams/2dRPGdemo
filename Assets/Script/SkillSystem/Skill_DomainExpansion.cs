@@ -164,8 +164,11 @@ public class Skill_DomainExpansion : Skill_Base
 
         // 音效放在这里而不是按键处：只有"真的展开成功"才响，
         // 冷却中、已经开着的时候按 E 是静音的（否则玩家会以为技能放出去了）
-        if (!string.IsNullOrEmpty(castSoundName) && playerHealth.currentHealth/playerHealth.maxHealth <.5)
-            AudioManager.PlayPlayer(castSoundName);
+        //=============================================================================================================
+        //============================血量低于50%时播放雨爱,会赢的,五条老师===========================
+        //if (!string.IsNullOrEmpty(castSoundName) && playerHealth.currentHealth/playerHealth.maxHealth <.5)
+        //    AudioManager.PlayPlayer(castSoundName);
+        //=============================================================================================================
 
         Debug.Log($"[领域] 展开：最大 {maxDomainSize} / 停留 {domainDuration}s");
     }
